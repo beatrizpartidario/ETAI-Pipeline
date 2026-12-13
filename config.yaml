@@ -163,3 +163,14 @@ output:
   model_path: "models/model.joblib"                 # final COMPAS model used by predict.py
   results_dir: "results"
   scoreboard: "results/runs.csv"                    # one row per run; delete it when the data, cleaning or folds change
+
+# Week 13: global and local explanations; COMPAS binary classification.
+# Enable after installing shap, lime and matplotlib.
+explain:
+  enabled: true
+  n_rows: 300
+  n_background: 100
+  n_repeats: 5
+  lime_num_features: 5
+  random_state: 42
+  ids: [9783, 2656]

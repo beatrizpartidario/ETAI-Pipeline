@@ -193,6 +193,27 @@ def main(config_path="config.yaml"):
     print(f"Saved fitted pipeline: {model_path}")
     report += f"\nSaved fitted pipeline: {model_path}\n"
 
+    # Week 13 explanations: run only when explicitly enabled in the config.
+    explain_config = config.get("explain", {})
+    if explain_config.get("enabled", False):
+        from src.explain import explain_global, explain_rows
+        explain_dir = os.path.join(config.get("output", {}).get("results_dir", "results"),
+                                   f"explain_{run}")
+        # Pass the effective prep config (includes optional engineered features).
+        explain_settings = {**config, "preprocessing": prep_config}
+        explanation_report = explain_global(pipeline, X_dev, y_dev, cv, explain_settings, explain_dir)
+        id_col = config["diagnostics"].get("id_column", "id")
+        wanted_ids = explain_config.get("ids", [])
+        # X_dev keeps the original row indices after cleaning and splitting.
+        ids = df_clean.loc[X_dev.index, id_col]
+        rows = X_dev.loc[ids.isin(wanted_ids)].copy()
+        rows.index = ids.loc[rows.index].to_numpy()
+        if len(rows) < len(wanted_ids):
+            print(f"Note: {len(rows)} of {len(wanted_ids)} requested IDs are in the development split.")
+        explanation_report += explain_rows(pipeline, X_dev, rows, explain_settings, explain_dir)
+        print(explanation_report)
+        report += "\n" + explanation_report
+
     refit = f"Final model: {model_type} refit on all {len(X_dev)} development rows."
     report += "\n" + refit + "\n"
 

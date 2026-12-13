@@ -160,6 +160,65 @@ Both methods identified groups with higher recidivism rates. Isolation Forest sh
 
 I decided to keep **no anomaly detection** as the preferred configuration because it achieved the highest ROC-AUC and is simpler.
 
+### Week 13 — Model Explanations
+
+This week, I added model explanations to my machine learning pipeline using **Permutation Importance, SHAP and LIME**.
+The goal was to understand which features influence the XGBoost model the most and explain individual predictions.
+I kept the same model configuration from previous weeks, using 5-fold cross-validation and ROC-AUC as the main evaluation metric.
+
+| Metric | Mean ± Std |
+|---|---|
+| ROC-AUC | 0.721 ± 0.013 |
+| Accuracy | 0.674 ± 0.011 |
+| Precision | 0.671 ± 0.020 |
+| Recall | 0.543 ± 0.019 |
+| F1-score | 0.600 ± 0.012 |
+
+Feature selection kept only 2 out of 10 features: `age` and `priors_count`.
+The final model was trained on all 5,771 development observations. The separate test set of 1,443 observations was not evaluated.
+
+I used Permutation Importance and SHAP to identify the most influential features.
+
+| Feature | Permutation Importance | Mean Absolute SHAP |
+|---|---:|---:|
+| `priors_count` | 0.1554 | 0.1474 |
+| `age` | 0.0828 | 0.1087 |
+| `age_cat` | 0.0027 | — |
+
+Both methods showed that **`priors_count` and `age` are the most important features**.
+
+`priors_count` had the highest importance, followed by `age`. Other features had little or no importance because they were not selected for the final model.
+
+
+I used SHAP and LIME to explain two individual predictions.
+
+**Person 2656 — Low predicted risk**
+- Predicted probability of recidivism: **0.170 (17.0%)**
+- SHAP base probability: 0.468
+- `age` contribution: -0.198
+- `priors_count` contribution: -0.099
+- LIME fidelity (R²): **0.25**
+
+Both methods indicated that age and a low number of previous offences contributed to a lower predicted probability.
+However, LIME had a low fidelity score, meaning its local linear explanation did not approximate the XGBoost model very well for this person.
+
+**Person 9783 — High predicted risk**
+
+- Predicted probability of recidivism: **0.805 (80.5%)**
+- SHAP base probability: 0.468
+- `priors_count` contribution: +0.198
+- `age` contribution: +0.139
+- LIME fidelity (R²): **0.71**
+
+Both methods indicated that a higher number of previous offences and younger age contributed to a higher predicted probability.
+LIME had better fidelity for this person, so its local explanation was more reliable than for Person 2656.
+
+SHAP and LIME identified similar important features, but their explanations were not equally reliable.
+SHAP showed how each feature contributed to the predicted probability relative to a baseline.
+LIME approximated the model locally using a simpler linear model. Its fidelity varied between the two observations, from R² = 0.25 to R² = 0.71.
+
+This shows why it is important to check the quality of local explanations instead of assuming they are always accurate.
+
 ## Project structure
 
 ```
@@ -183,9 +242,21 @@ I decided to keep **no anomaly detection** as the preferred configuration becaus
 
 This table is updated after each practical class, so you can always see what changed in the pipeline and why -- it's a running log, not a fixed syllabus.
 
+
 | Week | Practical class focus | Added to the pipeline |
 |------|------------------------|------------------------|
-| 2 | Introduction & baseline pipeline | Initial version: project structure, a single naive train/test split (no cross-validation), minimal preprocessing (drop rows with missing values, one-hot encode categoricals), logistic regression baseline, a first (deliberately simple) fairness check comparing our model's and COMPAS's own false-positive rate by race, train-vs-test accuracy reporting (to start spotting overfitting), and each run's full report saved automatically to `results/` |
+| 2 | Introduction & baseline pipeline | Initial project structure, basic preprocessing, logistic regression baseline, simple train/test split, fairness comparison using false-positive rates by race, and automatic reports saved to `results/`. |
+| 3 | Exploratory Data Analysis & preprocessing | Added data diagnostics, missing-value analysis, invalid-value detection, duplicate checks, categorical cleaning, imputation, missing-value indicators, and comparison of encoders and scalers. |
+| 4 | Cross-validation & evaluation | Added a locked 20% test set, stratified 5-fold cross-validation, preprocessing inside the pipeline to prevent leakage, out-of-fold predictions, train-validation gap analysis, dummy baseline, and Random Forest. |
+| 5 | Hyperparameter tuning | Added Optuna hyperparameter optimization with nested cross-validation, configurable search spaces, and final model refitting on the development set. |
+| 6 | Ensemble methods | Added Oblique Random Forest and AdaBoost, expanded Random Forest tuning, and implemented the corrected paired t-test to compare models statistically. |
+| 7 | Multiple metrics & new models | Added Gradient Boosting, HistGradientBoosting and Gaussian Naive Bayes. Expanded evaluation to accuracy, balanced accuracy, precision, recall, F1, F-beta, ROC-AUC and average precision. Added confusion matrices and a model scoreboard. |
+| 8 | XGBoost & feature selection | Added XGBoost and leak-safe feature selection using VoteSelector. Integrated feature selection into cross-validation and hyperparameter tuning, with tracking of selected features. |
+| 9 | Adult Income dataset | Added support for the Adult Income dataset with separate configurations, preprocessing and predictions. Achieved ROC-AUC 0.904, accuracy 0.856 and F1 0.664 without feature selection. Generated 2,000 predictions for new observations. |
+| 10 | Missing values & deployment | Compared Median, KNN, Iterative and Random Forest imputers using 5-fold cross-validation and corrected statistical tests. Kept Median Imputer. Added model saving with joblib and `predict.py` to generate 20 new COMPAS predictions without retraining. |
+| 11 | Outliers & anomaly detection | Added Isolation Forest and Local Outlier Factor (LOF) anomaly scores as additional features. Compared their ROC-AUC against the baseline and analyzed recidivism rates among the 5% most anomalous observations. Kept no anomaly detection because it achieved the highest ROC-AUC (0.721). |
+| 12 | Time-dependent data & temporal validation | Added `scripts/time_cv_week12.py` to compare random K-fold validation with chronological splits and a 7-day gap. Used the Beijing PM2.5 dataset and obtained ROC-AUC 0.698 with random folds, 0.651 with temporal validation and 0.643 with a 7-day gap. Demonstrated the importance of preventing temporal data leakage. |
+| 13 | Model explanations | Added `src/explain.py` with Permutation Importance, SHAP and LIME. Identified `priors_count` and `age` as the most important features. Generated global importance rankings and local explanations for two COMPAS observations, with predicted probabilities of 0.170 and 0.805 and LIME fidelity R² values of 0.25 and 0.71. The XGBoost model maintained ROC-AUC 0.721 ± 0.013. |
 
 ## Environment setup
 
